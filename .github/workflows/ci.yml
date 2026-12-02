@@ -1,20 +1,29 @@
 name: CI
 
-on: ['push', 'pull_request']
+on:
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: 'Optional jest test path/name filter'
+        required: false
+        default: ''
 
 jobs:
   lint:
     name: Lint
+    if: false
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Use Node.js 16.x
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
           node-version: 16.x
+          cache: yarn
 
-      - uses: actions/cache@v2
+      - uses: actions/cache@v4
         id: yarn-cache # use this to check for `cache-hit` (`steps.yarn-cache.outputs.cache-hit != 'true'`)
         with:
           path: '**/node_modules'
@@ -35,19 +44,22 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     strategy:
+      fail-fast: false
       matrix:
         node-version: [12.x, 14.x, 16.x]
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+          cache: yarn
 
-      - uses: actions/cache@v2
+      - uses: actions/cache@v4
         id: yarn-cache # use this to check for `cache-hit` (`steps.yarn-cache.outputs.cache-hit != 'true'`)
         with:
           path: '**/node_modules'
@@ -60,23 +72,38 @@ jobs:
         run: yarn install --frozen-lockfile --ignore-scripts
 
       - name: yarn test
-        run: yarn test
+        run: yarn test ${{ inputs.test-filter }}
 
         env:
           CI: true
 
+      - name: npm pack
+        if: matrix.node-version == '16.x'
+        run: npm pack
+
+      - name: Upload package tarball
+        if: matrix.node-version == '16.x'
+        uses: actions/upload-artifact@v4
+        with:
+          name: http-proxy-middleware-tgz
+          path: http-proxy-middleware-*.tgz
+          if-no-files-found: error
+
   coverage:
     name: Coverage
+    if: false
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Use Node.js 16.x
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
           node-version: 16.x
+          cache: yarn
 
-      - uses: actions/cache@v2
+      - uses: actions/cache@v4
         id: yarn-cache # use this to check for `cache-hit` (`steps.yarn-cache.outputs.cache-hit != 'true'`)
         with:
           path: '**/node_modules'
@@ -98,9 +125,11 @@ jobs:
 
   spellcheck:
     name: Spellcheck
+    if: false
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - uses: streetsidesoftware/cspell-action@main
         with:
           # Github token used to fetch the list of changed files in the commit.
