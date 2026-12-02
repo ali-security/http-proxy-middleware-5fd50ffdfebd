@@ -6,6 +6,11 @@ import * as querystring from 'querystring';
  * Fix proxied body if bodyParser is involved.
  */
 export function fixRequestBody(proxyReq: http.ClientRequest, req: http.IncomingMessage): void {
+  // Only reconstruct a body after the original request stream has ended.
+  if (!req.readableEnded) {
+    return;
+  }
+
   const requestBody = (req as Request).body;
 
   if (!requestBody) {
